@@ -229,7 +229,10 @@ declare namespace postcss {
   export interface Parser<RootNode = Document | Root> {
     (
       css: { toString(): string } | string,
-      opts?: Pick<ProcessOptions, 'document' | 'from' | 'map' | 'unsafeMap'>
+      opts?: Pick<
+        ProcessOptions,
+        'document' | 'from' | 'map' | 'maxDepth' | 'unsafeMap'
+      >
     ): RootNode
   }
 
@@ -332,6 +335,19 @@ declare namespace postcss {
     map?: boolean | SourceMapOptions
 
     /**
+     * Maximum number of nested block levels accepted while parsing one
+     * document. When a document opens the next level beyond this budget,
+     * parsing throws a `CssSyntaxError` positioned at the offending
+     * opening brace and no root is returned. Omit it (or pass
+     * `Number.POSITIVE_INFINITY`) to keep the historical unlimited
+     * behavior. Long-running services parsing untrusted CSS should pass a
+     * finite budget such as `postcss.MAX_NESTING_DEPTH` (256). The budget
+     * is per parse call and never carries over between documents. `null`
+     * is treated like omitting the option (unlimited).
+     */
+    maxDepth?: null | number
+
+    /**
      * Function to generate AST by string.
      */
     parser?: Parser<RootNode> | Syntax<RootNode>
@@ -367,6 +383,13 @@ declare namespace postcss {
    * Default function to convert a node tree into a CSS string.
    */
   export let stringify: Stringifier
+
+  /**
+   * Recommended per-document nesting budget (256 block levels) for
+   * bounded parsing of untrusted stylesheets in long-running processes.
+   * Pass it as `maxDepth` to `parse` or `process`.
+   */
+  export const MAX_NESTING_DEPTH: number
 
   /**
    * Parses source css and returns a new `Root` or `Document` node,

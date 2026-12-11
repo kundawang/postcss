@@ -410,10 +410,56 @@ Common options:
 - `map`: [source map options].
 - `from`: the input file name (most runners set it automatically).
 - `to`: the output file name (most runners set it automatically).
+- `maxDepth`: maximum number of nested block levels accepted while
+  parsing one document (see [Bounded nesting depth](#bounded-nesting-depth)).
 
 [source map options]: https://postcss.org/api/#sourcemapoptions
 [Midas]: https://github.com/ben-eb/midas
 [SCSS]: https://github.com/postcss/postcss-scss
+
+### Bounded Nesting Depth
+
+PostCSS parses nesting iteratively, but a stylesheet with tens of
+thousands of nested blocks still builds a very large AST and can exhaust
+memory or overflow recursive consumers. Long-running services that parse
+untrusted CSS can set a per-document nesting budget with `maxDepth`.
+`postcss.MAX_NESTING_DEPTH` is the supported fixed budget of 256 block
+levels: documents at or below the limit parse and serialize exactly as
+before; the opening brace of the next level throws a `CssSyntaxError`
+positioned at that brace. The budget is instance state of the parser for
+the current document only — a rejected document never carries depth or a
+partial tree into the next request.
+
+```js
+const postcss = require('postcss')
+
+function compileDocument(name, css) {
+  try {
+    const root = postcss.parse(css, {
+      from: name,
+      maxDepth: postcss.MAX_NESTING_DEPTH // 256
+    })
+    return { ok: true, css: root.toString() }
+  } catch (error) {
+    if (error.name === 'CssSyntaxError') {
+      // error.file / error.input.file identifies the rejected document;
+      // error.line, error.column and error.reason keep the location readable.
+      return { ok: false, document: name, error }
+    }
+    throw error
+  }
+}
+
+compileDocument('request-001.css', 'a { color: red }')
+compileDocument('request-002.css', 'a{'.repeat(257) + '}'.repeat(257))
+// The next request is parsed from depth zero in the same process.
+compileDocument('request-003.css', '.next { margin: 0 }')
+```
+
+Omit `maxDepth` (or pass `Number.POSITIVE_INFINITY` / `null`) to keep the
+historical unlimited behavior. The acceptance gate for this behavior is
+`pnpm test:depth` (`test/depth-limit.gate.cjs`), with the uvu suite in
+`test/depth-limit.test.ts`.
 
 ### Treat Warnings as Errors
 

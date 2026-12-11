@@ -82,6 +82,7 @@
     "test:types": "check-dts",
     "test:version": "node ./test/version.js",
     "test:coverage": "c8 pnpm unit",
+    "test:depth": "node test/depth-limit.gate.cjs",
     "test:integration": "node ./test/integration.js",
     "test:size": "size-limit",
     "test": "FORCE_COLOR=1 pnpm run /^test:/",
