@@ -749,19 +749,46 @@ test('keeps non-annotation comments with empty processor', () => {
   is(result.css, css)
 })
 
-test('clears the annotation but keeps other comments after it', () => {
-  let css = 'a {}\n/*# sourceMappingURL=a.css.map */\n/*#endregion */\n'
+test('removes a blocked annotation but keeps other comments after it', () => {
+  let css =
+    'a {}\n/*# sourceMappingURL=&#106;avascript:alert(1) */\n/*#endregion */\n'
   let result = postcss().process(css, { from: undefined })
 
   is(result.css, 'a {}\n/*#endregion */\n')
 })
 
-test('clears all annotations with empty processor', () => {
+test('keeps a safe relative annotation with the empty processor', () => {
+  let css = 'a {}\n/*# sourceMappingURL=a.css.map */\n/*#endregion */\n'
+  let result = postcss().process(css, { from: undefined })
+
+  is(result.css, css)
+})
+
+test('keeps allowlisted protocol annotations with the empty processor', () => {
   let css =
-    'a{}\n/*# sourceMappingURL=a.map */\nb{}\n\n/*# sourceMappingURL=b.map */\n/* c */'
+    'a {}\n/*# sourceMappingURL=https://example.com/assets/a.css.map */\n'
+  let result = postcss().process(css, { from: undefined })
+
+  is(result.css, css)
+})
+
+test('removes all policy-blocked annotations with empty processor', () => {
+  let css =
+    'a{}\n/*# sourceMappingURL=JaVaScRiPt:alert(1) */\n' +
+    'b{}\n\n/*# sourceMappingURL=%6A%61%76%61%73%63%72%69%70%74:alert(1) */\n' +
+    '/* c */'
   let result = postcss().process(css, { from: undefined })
 
   is(result.css, 'a{}\nb{}\n/* c */')
+})
+
+test('keeps every safe annotation with empty processor', () => {
+  let css =
+    'a{}\n/*# sourceMappingURL=a.map */\nb{}\n\n' +
+    '/*# sourceMappingURL=b.map */\n/* c */'
+  let result = postcss().process(css, { from: undefined })
+
+  is(result.css, css)
 })
 
 for (let [name, eol] of [
@@ -769,8 +796,8 @@ for (let [name, eol] of [
   ['CRLF', '\r\n'],
   ['CR', '\r']
 ]) {
-  test(`clears complete ${name} line breaks before an annotation at EOF`, () => {
-    let css = `a{}${eol}/*# sourceMappingURL=a.map */`
+  test(`removes complete ${name} line breaks before a blocked annotation at EOF`, () => {
+    let css = `a{}${eol}/*# sourceMappingURL=&#106;avascript:alert(1) */`
     let result = postcss().process(css, { from: undefined })
 
     is(result.css, 'a{}')
@@ -794,22 +821,30 @@ for (let [name, eol] of [
     is(rule.selector.replace(/\s+/g, ' '), 'a b')
   })
 
-  test(`clears complete ${name} line breaks before multiple annotations`, () => {
+  test(`removes complete ${name} line breaks before multiple blocked annotations`, () => {
     let css =
-      `a{}${eol}/*# sourceMappingURL=a.map */${eol}` +
-      `b{}${eol}${eol}/*# sourceMappingURL=b.map */${eol}/* c */`
+      `a{}${eol}/*# sourceMappingURL=JaVaScRiPt:alert(1) */${eol}` +
+      `b{}${eol}${eol}/*# sourceMappingURL=%6A%61%76%61%73%63%72%69%70%74:alert(1) */${eol}/* c */`
     let result = postcss().process(css, { from: undefined })
 
     is(result.css, `a{}${eol}b{}${eol}/* c */`)
   })
 }
 
-test('clears annotations before unclosed one with empty processor', () => {
+test('removes blocked annotations before unclosed one with empty processor', () => {
+  let css =
+    'a{}\n/*# sourceMappingURL=javascript:alert(1) */\nb{}\n/*# sourceMappingURL=b.map'
+  let result = postcss().process(css, { from: undefined })
+
+  is(result.css, 'a{}\nb{}\n/*# sourceMappingURL=b.map')
+})
+
+test('keeps a complete safe annotation before an unclosed marker', () => {
   let css =
     'a{}\n/*# sourceMappingURL=a.map */\nb{}\n/*# sourceMappingURL=b.map'
   let result = postcss().process(css, { from: undefined })
 
-  is(result.css, 'a{}\nb{}\n/*# sourceMappingURL=b.map')
+  is(result.css, css)
 })
 
 test('generates correct sources with empty processor', () => {

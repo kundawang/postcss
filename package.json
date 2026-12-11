@@ -68,6 +68,7 @@
     "./lib/result": "./lib/result.js",
     "./lib/root": "./lib/root.js",
     "./lib/rule": "./lib/rule.js",
+    "./lib/source-map-policy": "./lib/source-map-policy.js",
     "./lib/stringifier": "./lib/stringifier.js",
     "./lib/stringify": "./lib/stringify.js",
     "./lib/symbols": "./lib/symbols.js",
@@ -126,7 +127,7 @@
   "size-limit": [
     {
       "path": "lib/postcss.js",
-      "limit": "16.5 KB"
+      "limit": "18.5 KB"
     }
   ],
   "c8": {

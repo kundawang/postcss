@@ -337,6 +337,13 @@ declare namespace postcss {
     parser?: Parser<RootNode> | Syntax<RootNode>
 
     /**
+     * Options for the unified SourceMap address normalization and
+     * classification policy used when filtering `sourceMappingURL`
+     * annotations and consuming previous maps.
+     */
+    sourceMapPolicy?: import('./source-map-policy.js').SourceMapPolicyOptions
+
+    /**
      * Class to generate string by AST.
      */
     stringifier?: Stringifier | Syntax<RootNode>
@@ -391,6 +398,19 @@ declare namespace postcss {
    * ```
    */
   export let fromJSON: JSONHydrator
+
+  /**
+   * Unified SourceMap address policy: normalization, context-independent
+   * classification, annotation scanning and transactional filtering.
+   */
+  export let sourceMapPolicy: typeof import('./source-map-policy.js')
+
+  /**
+   * Classify a raw SourceMap address after entity / percent / case
+   * normalization. The same address gets the same verdict in a comment, a
+   * value wrapper or passed directly.
+   */
+  export let classifySourceMapUrl: typeof import('./source-map-policy.js').classifySourceMapUrl
 
   /**
    * Creates a new `Comment` node.
