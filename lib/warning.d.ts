@@ -1,4 +1,5 @@
 import { RangePosition } from './css-syntax-error.js'
+import Input from './input.js'
 import Node from './node.js'
 
 declare namespace Warning {
@@ -79,6 +80,13 @@ declare class Warning_ {
    * ```
    */
   endLine?: number
+
+  /**
+   * Input of the node that caused the warning, snapshotted when the
+   * warning was created. It keeps the warning’s file origin even if the
+   * node later loses its source.
+   */
+  input?: Input
 
   /**
    * Line for inclusive start position in the input file with this warning’s source.

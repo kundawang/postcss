@@ -234,4 +234,71 @@ test('takes position from node of another PostCSS copy', () => {
   is(warning.endColumn, 17)
 })
 
+test('keeps its range when the node is modified after creation', () => {
+  let root = parse('a {\n  color: black;\n}\n', { from: 'a.css' })
+  let declaration = (root.first as Rule).first as Declaration
+  let warning = new Warning('text', { node: declaration, word: 'black' })
+
+  is(warning.line, 2)
+  is(warning.column, 10)
+  is(warning.endLine, 2)
+  is(warning.endColumn, 15)
+
+  // The node changes after the warning was created. The stored range and
+  // the formatted message must keep describing the original position
+  // instead of recomputing from the mutated node.
+  declaration.value = 'white'
+  is(warning.line, 2)
+  is(warning.column, 10)
+  is(warning.endLine, 2)
+  is(warning.endColumn, 15)
+  is(warning.toString(), `${resolve('a.css')}:2:10: text`)
+})
+
+test('keeps file origin when the node loses its source', () => {
+  let root = parse('a {\n  color: black;\n}\n', { from: 'a.css' })
+  let declaration = (root.first as Rule).first as Declaration
+  let warning = new Warning('text', { node: declaration, word: 'black' })
+
+  delete declaration.source
+  is(warning.toString(), `${resolve('a.css')}:2:10: text`)
+})
+
+test('isolates ranges of repeated warnings on the same node', () => {
+  let root = parse('a {\r\n  color: black;\r\n}\r\n', { from: 'a.css' })
+  let declaration = (root.first as Rule).first as Declaration
+
+  let first = new Warning('first', { node: declaration, word: 'black' })
+  let second = new Warning('second', {
+    endIndex: 5,
+    index: 0,
+    node: declaration
+  })
+
+  is(first.line, 2)
+  is(first.column, 10)
+  is(first.endLine, 2)
+  is(first.endColumn, 15)
+
+  is(second.line, 2)
+  is(second.column, 3)
+  is(second.endLine, 2)
+  is(second.endColumn, 8)
+
+  is(first.toString(), `${resolve('a.css')}:2:10: first`)
+  is(second.toString(), `${resolve('a.css')}:2:3: second`)
+})
+
+test('supports unicode words in CRLF source', () => {
+  let root = parse('a {\r\n  content: "café";\r\n}\r\n', { from: 'a.css' })
+  let declaration = (root.first as Rule).first as Declaration
+  let warning = new Warning('text', { node: declaration, word: 'café' })
+
+  is(warning.line, 2)
+  is(warning.column, 13)
+  is(warning.endLine, 2)
+  is(warning.endColumn, 17)
+  is(warning.toString(), `${resolve('a.css')}:2:13: text`)
+})
+
 test.run()

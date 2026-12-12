@@ -1,8 +1,10 @@
+import { delay } from 'nanodelay'
 import { SourceMapGenerator } from 'source-map-js'
 import { test } from 'uvu'
-import { equal, is, type } from 'uvu/assert'
+import { equal, is, throws, type } from 'uvu/assert'
 
 import LazyResult from '../lib/lazy-result.js'
+import postcss from '../lib/postcss.js'
 import Processor from '../lib/processor.js'
 
 let processor = new Processor()
@@ -68,6 +70,107 @@ test('executes on finally callback', () => {
 test('prints its object type', () => {
   let result = new LazyResult(processor, 'a {}', {})
   is(Object.prototype.toString.call(result), '[object LazyResult]')
+})
+
+test('discards warnings collected before a sync plugin throws', () => {
+  let warner = {
+    postcssPlugin: 'warner',
+    Rule(rule: any, helpers: any) {
+      rule.warn(helpers.result, 'before crash')
+    }
+  }
+  let broken = {
+    postcssPlugin: 'broken',
+    Rule() {
+      throw new Error('boom')
+    }
+  }
+
+  let failed = postcss([warner, broken]).process('a {}', { from: 'a.css' })
+  throws(() => failed.sync(), 'boom')
+  // The failed request must not publish its half-finished group.
+  is((failed as any).result.messages.length, 0)
+})
+
+test('discards warnings collected before an async plugin throws', async () => {
+  let warner = {
+    postcssPlugin: 'warner',
+    async Rule(rule: any, helpers: any) {
+      await delay(1)
+      rule.warn(helpers.result, 'before crash')
+      rule.warn(helpers.result, 'second')
+    }
+  }
+  let broken = {
+    postcssPlugin: 'broken',
+    async Rule() {
+      await delay(1)
+      throw new Error('boom')
+    }
+  }
+
+  let failed = postcss([warner, broken]).process('a {}', { from: 'a.css' })
+  let error: any
+  try {
+    await failed
+  } catch (e) {
+    error = e
+  }
+  is(error.message, 'boom')
+  is((failed as any).result.messages.length, 0)
+})
+
+test('starts the next request from an empty message set', () => {
+  let warner = {
+    postcssPlugin: 'warner',
+    Rule(rule: any, helpers: any) {
+      rule.warn(helpers.result, 'before crash')
+    }
+  }
+  let broken = {
+    postcssPlugin: 'broken',
+    Rule() {
+      throw new Error('boom')
+    }
+  }
+
+  let failed = postcss([warner, broken]).process('a {}', { from: 'a.css' })
+  throws(() => failed.sync(), 'boom')
+
+  // A fresh request with the same processor does not inherit old ranges.
+  let retry = postcss([warner]).process('a {}', { from: 'a.css' }).sync()
+  is(retry.messages.length, 1)
+  is(retry.warnings()[0].text, 'before crash')
+  is(retry.warnings()[0].line, 1)
+})
+
+test('keeps ordinary parse errors sourceless of plugin messages', () => {
+  let warner = {
+    Once() {},
+    postcssPlugin: 'warner'
+  }
+  let failed = postcss([warner]).process('a {', { from: 'broken.css' })
+  throws(() => failed.sync(), /Unclosed block/)
+  is((failed as any).result.messages.length, 0)
+})
+
+test('discards messages when stringification fails', () => {
+  let warner = {
+    postcssPlugin: 'warner',
+    Rule(rule: any, helpers: any) {
+      rule.warn(helpers.result, 'before crash')
+    }
+  }
+  let failed = postcss([warner]).process('a {}', {
+    from: 'a.css',
+    stringifier() {
+      throw new Error('stringify boom')
+    }
+  })
+  throws(() => {
+    return failed.css
+  }, 'stringify boom')
+  is((failed as any).result.messages.length, 0)
 })
 
 test.run()
