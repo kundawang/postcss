@@ -244,6 +244,25 @@ declare namespace postcss {
   export interface JSONHydrator {
     (data: object): Node
     (data: object[]): Node[]
+
+    /**
+     * Forget the cached tree so failed loads cannot leave state behind.
+     */
+    clearCache(): void
+
+    /**
+     * Return the tree cached for `key`, or `undefined` on a cache miss.
+     * Called without arguments, returns the last cached tree.
+     */
+    getCached(key?: unknown): Node | Node[] | undefined
+
+    /**
+     * Rehydrate a snapshot and, only when hydration fully succeeds, publish
+     * it as the last valid tree for `key`. An invalid snapshot throws and
+     * keeps the previously cached tree untouched.
+     */
+    load(data: object, key?: unknown): Node
+    load(data: object[], key?: unknown): Node[]
   }
 
   export interface Syntax<RootNode = Document | Root> {
